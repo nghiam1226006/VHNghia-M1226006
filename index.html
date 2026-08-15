@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Ứng Dụng Lưu Ảnh Công Khai & Linh Vật</title>
+  <style>
+    /* 1. ĐỊNH DẠNG CHUNG */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: #f0f2f5;
+      color: #333;
+      padding: 20px;
+    }
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+      background: #ffffff;
+      padding: 25px;
+      border-radius: 16px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+    }
+
+    /* 2. KHUNG LINH VẬT ĐẠI DIỆN */
+    .mascot-card {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      background: linear-gradient(135deg, #e0eafc, #cfdef3);
+      padding: 16px 20px;
+      border-radius: 12px;
+      margin-bottom: 25px;
+      border: 1px solid #d0dbe7;
+    }
+    .mascot-avatar {
+      width: 65px;
+      height: 65px;
+      border-radius: 50%;
+      background-color: #ffffff;
+      padding: 6px;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+      flex-shrink: 0;
+    }
+    .mascot-speech {
+      font-size: 0.95rem;
+      line-height: 1.4;
+      color: #2c3e50;
+      font-weight: 500;
+    }
+
+    /* 3. KHUNG TẢI ẢNH LÊN */
+    .upload-section {
+      background: #f8f9fa;
+      border: 2px dashed #cbd5e1;
+      padding: 20px;
+      border-radius: 12px;
+      text-align: center;
+      margin-bottom: 25px;
+      transition: border-color 0.3s;
+    }
+    .upload-section:hover {
+      border-color: #4f46e5;
+    }
+    .upload-label {
+      display: inline-block;
+      background-color: #4f46e5;
+      color: white;
+      padding: 10px 20px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: background-color 0.2s;
+    }
+    .upload-label:hover {
+      background-color: #4338ca;
+    }
+    #imageInput {
+      display: none;
+    }
+
+    /* 4. THƯ VIỆN HIỂN THỊ ẢNH */
+    .gallery-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 15px;
+    }
+    .gallery-title {
+      font-size: 1.2rem;
+      color: #1e293b;
+    }
+    .btn-clear {
+      background-color: #ef4444;
+      color: white;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    .btn-clear:hover {
+      background-color: #dc2626;
+    }
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 15px;
+    }
+    .gallery-item {
+      position: relative;
+      border-radius: 10px;
+      overflow: hidden;
+      aspect-ratio: 1 / 1;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+      background-color: #e2e8f0;
+    }
+    .gallery-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .empty-message {
+      grid-column: 1 / -1;
+      text-align: center;
+      color: #94a3b8;
+      padding: 20px 0;
+      font-style: italic;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <!-- KHUNG LINH VẬT ĐẠI DIỆN -->
+    <div class="mascot-card">
+      <img src="https://api.iconify.design/noto:owl.svg" alt="Linh vật Cú Thông Thái" class="mascot-avatar" />
+      <div class="mascot-speech">
+        Xin chào! Tớ là <strong>Cú Thông Thái</strong>. 🦉<br/>
+        Mọi ảnh bạn tải lên sẽ được mã hóa Base64 và lưu lại trực tiếp, đảm bảo ai mở trang lên cũng đều xem được nhé!
+      </div>
+    </div>
+
+    <!-- NÚT TẢI ẢNH LÊN -->
+    <div class="upload-section">
+      <label for="imageInput" class="upload-label">
+        📁 Chọn ảnh từ máy tính
+      </label>
+      <input type="file" id="imageInput" accept="image/*" />
+    </div>
+
+    <!-- KHUNG HIỂN THỊ DANH SÁCH ẢNH -->
+    <div class="gallery-header">
+      <h3 class="gallery-title">Bộ sưu tập đã lưu</h3>
+      <button class="btn-clear" onclick="clearAllImages()">Xóa tất cả ảnh</button>
+    </div>
+
+    <div class="gallery-grid" id="galleryGrid">
+      <div class="empty-message" id="emptyMsg">Chưa có hình ảnh nào được lưu.</div>
+    </div>
+  </div>
+
+  <!-- XỬ LÝ LOGIC JAVASCRIPT -->
+  <script>
+    const imageInput = document.getElementById('imageInput');
+    const galleryGrid = document.getElementById('galleryGrid');
+    const emptyMsg = document.getElementById('emptyMsg');
+
+    // Key lưu dữ liệu trong LocalStorage
+    const STORAGE_KEY = 'public_shared_images';
+
+    // Khởi chạy khi mở/tải lại trang
+    document.addEventListener('DOMContentLoaded', loadImagesFromStorage);
+
+    // Xử lý sự kiện khi người dùng chọn file
+    imageInput.addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+
+      // Đọc file và chuyển đổi sang dạng dữ liệu Base64
+      reader.onload = function(event) {
+        const base64Data = event.target.result;
+
+        // 1. Thêm ảnh vào giao diện
+        addImageToDOM(base64Data);
+
+        // 2. Lưu chuỗi Base64 vào bộ nhớ LocalStorage
+        saveImageToStorage(base64Data);
+
+        // Reset input để có thể chọn lại cùng 1 file nếu muốn
+        imageInput.value = '';
+      };
+
+      reader.readAsDataURL(file);
+    });
+
+    // Hàm render thẻ img lên màn hình
+    function addImageToDOM(src) {
+      if (emptyMsg) {
+        emptyMsg.style.display = 'none';
+      }
+
+      const itemContainer = document.createElement('div');
+      itemContainer.className = 'gallery-item';
+
+      const img = document.createElement('img');
+      img.src = src;
+      img.alt = 'Hình ảnh đã lưu';
+
+      itemContainer.appendChild(img);
+      galleryGrid.appendChild(itemContainer);
+    }
+
+    // Hàm lưu Base64 vào LocalStorage
+    function saveImageToStorage(base64Data) {
+      let savedImages = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+      savedImages.push(base64Data);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(savedImages));
+    }
+
+    // Hàm nạp lại danh sách ảnh từ LocalStorage
+    function loadImagesFromStorage() {
+      let savedImages = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+      
+      if (savedImages.length > 0) {
+        emptyMsg.style.display = 'none';
+        savedImages.forEach(base64Data => {
+          addImageToDOM(base64Data);
+        });
+      } else {
+        emptyMsg.style.display = 'block';
+      }
+    }
+
+    // Hàm xóa toàn bộ ảnh đã lưu
+    function clearAllImages() {
+      if (confirm('Bạn có chắc chắn muốn xóa toàn bộ ảnh đã lưu?')) {
+        localStorage.removeItem(STORAGE_KEY);
+        galleryGrid.innerHTML = '<div class="empty-message" id="emptyMsg">Chưa có hình ảnh nào được lưu.</div>';
+      }
+    }
+  </script>
+
+</body>
+</html>
